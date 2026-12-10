@@ -69,7 +69,7 @@ func (source *Source) fetchFromCache() (time.Duration, error) {
 	if bin, err = os.ReadFile(source.cacheFile); err != nil {
 		return 0, err
 	}
-	if sig, err = os.ReadFile(source.cacheFile + ".minisig"); err != nil {
+	if sig, err = os.ReadFile(source.cacheFile + source.minisignKey.SignatureDefaultExtension()); err != nil {
 		return 0, err
 	}
 	if err = source.checkSignature(bin, sig); err != nil {
@@ -94,14 +94,14 @@ func (source *Source) fetchFromCache() (time.Duration, error) {
 	return ttl, nil
 }
 
-func writeSource(f string, bin, sig []byte) error {
+func writeSource(f, sigFile string, bin, sig []byte) error {
 	var err error
 	var fSrc, fSig *safefile.File
 	if fSrc, err = safefile.Create(f, 0o644); err != nil {
 		return err
 	}
 	defer fSrc.Close()
-	if fSig, err = safefile.Create(f+".minisig", 0o644); err != nil {
+	if fSig, err = safefile.Create(sigFile, 0o644); err != nil {
 		return err
 	}
 	defer fSig.Close()
@@ -130,7 +130,7 @@ func (source *Source) updateCache(bin, sig []byte) {
 	source.Unlock()
 
 	if needsWrite {
-		if err := writeSource(file, bin, sig); err != nil {
+		if err := writeSource(file, file+source.minisignKey.SignatureDefaultExtension(), bin, sig); err != nil {
 			dlog.Warnf("Couldn't write cache file [%s]: %s", absPath, err) // an error writing to the cache isn't fatal
 		}
 	}
@@ -171,7 +171,7 @@ func (source *Source) fetchNew(xTransport *XTransport) (time.Duration, error) {
 		dlog.Infof("Source [%s] loading from URL [%s]", source.name, srcURL)
 		sigURL := &url.URL{}
 		*sigURL = *srcURL // deep copy to avoid parsing twice
-		sigURL.Path += ".minisig"
+		sigURL.Path += source.minisignKey.SignatureDefaultExtension()
 		if bin, err = fetchFromURL(xTransport, srcURL); err != nil {
 			dlog.Debugf("Source [%s] failed to download from URL [%s]", source.name, srcURL)
 			continue
