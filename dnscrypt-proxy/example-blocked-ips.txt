@@ -5,11 +5,14 @@
 ## Rules for blocking DNS responses if they contain
 ## IP addresses matching patterns.
 ##
+## IPv4 rules also block the same addresses when they are reached through NAT64.
+##
+## This works with 64:ff9b::/96, 64:ff9b:1::/96, and the prefixes from the [dns64] section.
+##
 ## Sample feeds of suspect IP addresses:
 ## - https://github.com/stamparm/ipsum
 ## - https://github.com/tg12/bad_packets_blocklist
 ## - https://isc.sans.edu/block.txt
-## - https://block.energized.pro/extensions/ips/formats/list.txt
 ## - https://www.iblocklist.com/lists
 
 163.5.1.4

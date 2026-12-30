@@ -150,8 +150,11 @@ func (xTransport *XTransport) loadAltSupport(host string) (port uint16, found bo
 // used for Alt-Svc: clear and for hosts that turned out not to support HTTP/3.
 func (xTransport *XTransport) saveAltSupport(host string, port uint16) {
 	xTransport.altSupport.Lock()
+	defer xTransport.altSupport.Unlock()
+	if time.Now().Before(xTransport.altSupport.cache[host].negativeUntil) {
+		return
+	}
 	xTransport.altSupport.cache[host] = AltSupportEntry{port: port}
-	xTransport.altSupport.Unlock()
 }
 
 // saveAltSupportNegative suppresses HTTP/3 for a host for the given duration,
@@ -785,6 +788,7 @@ func (xTransport *XTransport) Fetch(
 	body *[]byte,
 	timeout time.Duration,
 	compress bool,
+	followRedirects bool,
 ) ([]byte, int, *tls.ConnectionState, time.Duration, error) {
 	if timeout <= 0 {
 		timeout = xTransport.timeout
@@ -795,8 +799,11 @@ func (xTransport *XTransport) Fetch(
 	}
 	if certHashes := xTransport.certHashes.Load(); certHashes != nil && len((*certHashes)[certHashesHostKey(url.Host)]) > 0 {
 		// The other host's certificate wouldn't be checked against these hashes
+		followRedirects = false
+	}
+	if !followRedirects {
 		client.CheckRedirect = func(*http.Request, []*http.Request) error {
-			return errors.New("Redirects are not followed for servers with certificate hashes")
+			return http.ErrUseLastResponse
 		}
 	}
 	host, port := ExtractHostAndPort(url.Host, 443)
@@ -966,7 +973,7 @@ func (xTransport *XTransport) GetWithCompression(
 	accept string,
 	timeout time.Duration,
 ) ([]byte, int, *tls.ConnectionState, time.Duration, error) {
-	return xTransport.Fetch("GET", url, accept, "", nil, timeout, true)
+	return xTransport.Fetch("GET", url, accept, "", nil, timeout, true, true)
 }
 
 func (xTransport *XTransport) Get(
@@ -974,7 +981,7 @@ func (xTransport *XTransport) Get(
 	accept string,
 	timeout time.Duration,
 ) ([]byte, int, *tls.ConnectionState, time.Duration, error) {
-	return xTransport.Fetch("GET", url, accept, "", nil, timeout, false)
+	return xTransport.Fetch("GET", url, accept, "", nil, timeout, false, false)
 }
 
 func (xTransport *XTransport) Post(
@@ -984,7 +991,7 @@ func (xTransport *XTransport) Post(
 	body *[]byte,
 	timeout time.Duration,
 ) ([]byte, int, *tls.ConnectionState, time.Duration, error) {
-	return xTransport.Fetch("POST", url, accept, contentType, body, timeout, false)
+	return xTransport.Fetch("POST", url, accept, contentType, body, timeout, false, false)
 }
 
 func (xTransport *XTransport) dohLikeQuery(

@@ -79,6 +79,7 @@ type PluginsState struct {
 	xTransport                       *XTransport
 	proxy                            *Proxy
 	sessionData                      map[string]any
+	pref64                           []*net.IPNet
 	action                           PluginsAction
 	timeout                          time.Duration
 	returnCode                       PluginsReturnCode
@@ -269,6 +270,7 @@ func NewPluginsState(
 		sessionData:                      make(map[string]any),
 		xTransport:                       proxy.xTransport,
 		proxy:                            proxy,
+		pref64:                           proxy.pref64,
 	}
 }
 
